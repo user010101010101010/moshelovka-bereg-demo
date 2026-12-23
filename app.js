@@ -64,7 +64,9 @@ const cases=[
 let example=0,filter='all';
 
 const steps=t=>`<ol class="steps">${t.steps.map(s=>`<li>${s}</li>`).join('')}</ol>`;
-const startLabel=()=>state.plan?'Открыть мой план':state.draft?'Продолжить анкету':state.report!==null?'К моему сообщению':'Составить план';
+const fullFlow='flow/';
+const actualCase=()=>{try{const path=new URL(fullFlow,location.href).pathname;const v=JSON.parse(localStorage.getItem('bereg:cases:v2:'+path)||'null');return v?.cases?.find(c=>c.id===v.activeId)||null}catch{return null}};
+const startLabel=()=>actualCase()?.intakeCompleted?'Открыть мой план':actualCase()?'Продолжить анкету':'Составить план';
 function sampleTasks(){
  const [,answers,ids]=cases[example],tasks=tasksFor(answers);
  return ids.map((id,i)=>{const t=tasks.find(x=>x.id===id);return `<details ${i===0?'open':''} class="example-task" name="example-list"><summary>${art(t.group)}<span>${t.title}</span>${icon('down')}</summary><div class="example-steps">${steps(t)}${resources(t.links)}</div></details>`}).join('')
@@ -95,12 +97,11 @@ function samplePanel(){
  <div class="actions">${btn(startLabel(),'start')}</div></div></section>`
 }
 function home(){
- const progress=state.plan?progressInfo():null,current=progress?.next;
+ const current=actualCase();
  return `<section class="hero" aria-label="Помощь после мошенничества">
- ${progress?`<h1>${current?'Продолжим':'Все шаги'} <span>${current?'ваш план?':'выполнены'}</span></h1><p>${current?'Следующий шаг — «'+current.title+'».':'Ваши инструкции и история выполнения доступны в личном кабинете.'}</p>${progress.stats}`:
- state.draft?`<h1>Продолжим <span>с вопроса ${state.draft.step+1}?</span></h1><p>Ваши ответы сохранены. Всего в анкете пять вопросов.</p>`:
+ ${current?`<h1>Продолжим <span>ваш план?</span></h1><p>Ваши ответы и отметки сохранены. Вернитесь к своему случаю и продолжите с удобного для вас шага.</p>`:
  `<h1>Что делать после <span>мошенничества?</span></h1>
- <p>Ответьте на 5 вопросов. «Берег» составит для вас пошаговый план&nbsp;— от звонка в банк до&nbsp;заявления в полицию.</p>`}
+ <p>Пройдите пять этапов опроса. «Берег» составит для вас пошаговый план&nbsp;— от звонка в банк до&nbsp;заявления в полицию.</p>`}
  <div class="actions">${btn(startLabel(),'start')}${link('Посмотреть пример','example','btn alt')}</div>
  </section>
  <div class="guides">
@@ -118,12 +119,7 @@ function home(){
  <p>В «Мошеловке» можно рассказать, как вас пытались обмануть. После сообщения вы сможете сразу перейти к личному плану.</p>
  ${link('Сообщить о мошеннике','report','btn')}
  </section></div>
- <section class="common"><h2>Частые вопросы</h2>
- <div>${[
- ['Можно получить план без сообщения?','Да. Нажмите «Составить план» и ответьте на пять вопросов. Если вы уже выбрали пример сообщения в «Мошеловке», с вашего согласия мы пропустим первый вопрос.'],
- ['Кто увидит мои ответы?','Демоверсия сохраняет ответы и отметки в этом браузере. На общем устройстве после показа откройте личный кабинет и нажмите «Сбросить демо».'],
- ['Можно ли вернуть деньги?','Сервис не может отменить перевод или гарантировать возврат денег. Если заметили списание, сразу свяжитесь с банком по официальному номеру.']
- ].map(([title,desc])=>`<details><summary>${title}${icon('down')}</summary><p>${desc}</p></details>`).join('')}</div></section>`
+`
 }
 
 function options(list,answer,multi=false){return `<div class="choices">${list.map((text,i)=>`<label class="choice"><input name="choice" type="${multi?'checkbox':'radio'}" value="${i}" ${(multi?answer.includes(i):answer===i)?'checked':''}><span>${text}</span></label>`).join('')}</div>`}
@@ -134,7 +130,7 @@ function report(){return `<section class="medium report">${back()}<div class="pa
 <div class="actions">${btn('Отправить сообщение','send')}</div></div></div></div></section>`}
 function received(){return `<section class="small">${back()}<div class="panel">
 <div class="success">${icon('check')}</div><h1>Сообщение получено</h1><p>Это пример. Реальное обращение не отправлено.</p>
-<h2 class="sub">Составим план действий?</h2><p>Разрешите «Берегу» учесть ваш ответ, чтобы пропустить первый вопрос.</p>
+<h2 class="sub">Составим план действий?</h2><p>Разрешите «Берегу» учесть тип ситуации в опросе. Остальные обстоятельства уточним вместе.</p>
 <label class="consent"><input type="checkbox" id="reuse"><span>Учесть мой ответ «${types[state.report]}»</span></label>
 <div class="actions">${btn('Составить мой план','afterReport')}${link('Вернуться на главную','home','btn alt')}</div>
 </div></section>`}
@@ -337,7 +333,7 @@ function account(){
 function about(){return `<section class="small">${back()}<div class="panel"><span class="badge">Концепт сотрудничества</span><h1>Берег × Мошеловка</h1>
  <p>Это прототип того, как на «Мошеловке» могла бы работать помощь «Берега» после мошенничества. Интеграция пока не запущена.</p>
  <h2 class="sub">От сообщения к плану</h2>
- <p>В демоверсии можно выбрать готовый пример сообщения. С вашего согласия «Берег» учтёт тип мошенничества и пропустит первый вопрос. Составить план можно и без сообщения.</p>
+ <p>В демоверсии можно выбрать готовый пример сообщения. С вашего согласия «Берег» учтёт сведения о типе ситуации. Составить план можно и без сообщения.</p>
  <h2 class="sub">Что сохраняется</h2><p>Варианты ответов и отметки о выполнении хранятся в этом браузере. В личном кабинете можно сбросить демо. Мы не запрашиваем имена, номера карт и контакты.</p>
  <h2 class="sub">Если вам нужна помощь сейчас</h2><p>Если со счёта пропали деньги, сразу свяжитесь со своим банком по официальному номеру. Сообщение в демоверсии не заменяет обращение в банк или полицию. Возврат денег не гарантирован.</p>
  ${resources(['bank','police','safe','mind'])}<div class="actions">${btn(startLabel(),'start')}${link('Сообщить о мошеннике','report','btn alt')}</div></div></section>`}
@@ -368,13 +364,12 @@ function run(action){
   }
 
 
-  case 'start':if(state.plan)go('plan');else if(state.draft)go('question');else if(state.report!==null)go('received');else begin();break;
+  case 'start':location.assign(fullFlow+'?view=resume');break;
   case 'area':showGuide(Number(id));break;
   case 'send':state.report=selected;save();go('received');break;
   case 'afterReport':{
    const use=document.querySelector('#reuse').checked;
-   if(state.plan||state.draft)openModal('Начать новый план?','Новый пример заменит текущий план, ответы и историю в этом браузере.',btn('Начать заново','replace:'+(use?1:0))+btn('Отмена','close',true));
-   else begin(use);break
+   location.assign(fullFlow+'?view=intake'+(use?'&fromReport='+state.report:''));break
   }
   case 'replace':state.plan=null;begin(id==='1');break;
   case 'prev':move(-1);break;
@@ -388,6 +383,7 @@ function run(action){
 function setMenu(open){links.classList.toggle('open',open);menu.setAttribute('aria-expanded',String(open))}
 function render(keep=false){
  const [route,id]=page().split('/');
+ if(['plan','task','question','account'].includes(route)){location.replace(fullFlow+'?view='+({plan:'plan',task:'plan',question:'intake',account:'case'}[route]));return;}
  if(modal.open)modal.close();setMenu(false);
  const pages={home,how:home,example:samplePanel,account,about,plan,report,received:state.report!==null?received:report,question:state.draft?question:plan,task:()=>detail(id)};
  const view=Object.hasOwn(pages,route)?pages[route]:home;
